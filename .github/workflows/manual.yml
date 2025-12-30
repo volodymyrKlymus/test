@@ -1,0 +1,48 @@
+name: List Mongo Dumps
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "Environment"
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
+
+env:
+  DEV_BUCKET: epsm-api-dev-epsmbackupbucket-ewnwbccb
+  DEV_PREFIX: mongo-dumps/
+  PROD_BUCKET: epsm-api-dev-epsmbackupbucket-ewnwbccb
+  PROD_PREFIX: mongo-dumps/
+
+jobs:
+  list-dumps:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-2
+
+      - name: Select S3 config
+        id: cfg
+        run: |
+          if [ "${{ inputs.stage }}" = "dev" ]; then
+            echo "bucket=${DEV_BUCKET}" >> $GITHUB_OUTPUT
+            echo "prefix=${DEV_PREFIX}" >> $GITHUB_OUTPUT
+          else
+            echo "bucket=${PROD_BUCKET}" >> $GITHUB_OUTPUT
+            echo "prefix=${PROD_PREFIX}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: List available dumps
+        run: |
+          aws s3 ls s3://${{ steps.cfg.outputs.bucket }}/${{ steps.cfg.outputs.prefix }} \
+            | awk '{print $4}' \
+            | grep '^dump-' \
+            | sort -r
